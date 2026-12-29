@@ -1,0 +1,32 @@
+steps:
+  - name: 'gcr.io/cloud-builders/git'
+    id: 'fetch-full-history'
+    args: ['fetch', '--unshallow']
+    # Falls back safely if already unshallow; use a custom Salesforce/DevOps image if preferred
+
+  - name: 'node:20'
+    id: 'run-pmd'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        set -euo pipefail
+        # If your custom Cloud Build image already includes sf + sfdx scanner + pmd, skip install
+        npm install --no-save @salesforce/sfdx-scanner
+        sf scanner run \
+          --target "force-app/**" \
+          --engine "pmd" \
+          --severity-threshold 2 \
+          --format table \
+          --outfile pmd-report.txt || true
+        cat pmd-report.txt
+        # Fail the build if high-severity (1 or 2) violations exist
+        sf scanner run \
+          --target "force-app/**" \
+          --engine "pmd" \
+          --severity-threshold 2 \
+          --violation-ignore-breach false
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: '1200s'
